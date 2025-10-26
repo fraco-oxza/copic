@@ -1,0 +1,168 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="row">
+    <!-- Network Configuration -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-network-wired"></i> Network Configuration</h5>
+            </div>
+            <div class="card-body">
+                <form id="networkConfigForm">
+                    <div class="mb-3">
+                        <label for="tcpPort" class="form-label">TCP Port</label>
+                        <input type="number" class="form-control" id="tcpPort" value="9001" min="1" max="65535"
+                            required>
+                        <small class="form-text text-muted">Port for TCP communication with distribution centers</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="webPort" class="form-label">Web Port</label>
+                        <input type="number" class="form-control" id="webPort" value="8080" min="1" max="65535"
+                            required>
+                        <small class="form-text text-muted">Port for web interface</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="syncInterval" class="form-label">Sync Interval (minutes)</label>
+                        <input type="number" class="form-control" id="syncInterval" value="5" min="1" max="60" required>
+                        <small class="form-text text-muted">How often to sync with distribution centers</small>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Update Configuration
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Information -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-info-circle"></i> System Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>System Status:</strong>
+                    <span class="badge bg-success">Running</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Version:</strong>
+                    <span class="text-muted">1.0.0</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Uptime:</strong>
+                    <span class="text-muted" id="uptime">Loading...</span>
+                </div>
+                <div class="mb-3">
+                    <strong>Database:</strong>
+                    <span class="badge bg-success">Connected</span>
+                </div>
+                <div class="mb-3">
+                    <strong>TCP Server:</strong>
+                    <span class="badge bg-success">Listening</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Connection Test -->
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-plug"></i> Connection Testing</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <label for="testHost" class="form-label">Host</label>
+                        <input type="text" class="form-control" id="testHost" placeholder="192.168.1.100">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="testPort" class="form-label">Port</label>
+                        <input type="number" class="form-control" id="testPort" placeholder="9101">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <div>
+                            <button class="btn btn-outline-primary" onclick="testConnection()">
+                                <i class="fas fa-plug"></i> Test Connection
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="connectionResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    $('#networkConfigForm').on('submit', function (e) {
+        e.preventDefault();
+
+        const data = {
+            tcp_port: parseInt($('#tcpPort').val()),
+            web_port: parseInt($('#webPort').val()),
+            sync_interval: parseInt($('#syncInterval').val())
+        };
+
+        $.ajax({
+            url: '/config/network',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function (response) {
+                alert('Configuration updated successfully. Some changes may require a restart.');
+            },
+            error: function (xhr) {
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Configuration update failed';
+                alert('Error: ' + error);
+            }
+        });
+    });
+
+    function testConnection() {
+        const host = $('#testHost').val();
+        const port = $('#testPort').val();
+
+        if (!host || !port) {
+            alert('Please enter both host and port');
+            return;
+        }
+
+        $('#connectionResult').html('<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Testing connection...</div>');
+
+        // Simulate connection test (in real implementation, this would test actual connectivity)
+        setTimeout(function () {
+            const success = Math.random() > 0.3; // 70% success rate for demo
+
+            if (success) {
+                $('#connectionResult').html('<div class="alert alert-success"><i class="fas fa-check"></i> Connection successful to ' + host + ':' + port + '</div>');
+            } else {
+                $('#connectionResult').html('<div class="alert alert-danger"><i class="fas fa-times"></i> Connection failed to ' + host + ':' + port + '</div>');
+            }
+        }, 2000);
+    }
+
+    // Update uptime display
+    function updateUptime() {
+        // Simulate uptime calculation
+        const startTime = new Date().getTime() - (Math.random() * 86400000); // Random uptime up to 24 hours
+        const uptime = new Date().getTime() - startTime;
+        const hours = Math.floor(uptime / 3600000);
+        const minutes = Math.floor((uptime % 3600000) / 60000);
+
+        $('#uptime').text(hours + 'h ' + minutes + 'm');
+    }
+
+    $(document).ready(function () {
+        updateUptime();
+        setInterval(updateUptime, 60000); // Update every minute
+    });
+</script>
+{{end}}

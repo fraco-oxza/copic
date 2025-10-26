@@ -1,0 +1,54 @@
+{
+    "component": "distribution",
+    "server": {
+        "host": "localhost",
+        "port": 9101,
+        "read_timeout": "30s",
+        "write_timeout": "30s"
+    },
+    "database": {
+        "path": "./data/distribution.db",
+        "max_connections": 15,
+        "conn_max_lifetime": "1h",
+        "replication_mode": true,
+        "replica_path": "./data/distribution_replica.db"
+    },
+    "network": {
+        "heartbeat_interval": "30s",
+        "reconnect_delay": "5s",
+        "max_retries": 3,
+        "message_timeout": "10s"
+    },
+    "logging": {
+        "level": "info",
+        "format": "json",
+        "output_path": "./logs/distribution.log"
+    },
+    "distribution": {
+        "id": "dc001",
+        "tcp_server": {
+            "host": "0.0.0.0",
+            "port": 9101,
+            "max_connections": 50,
+            "read_timeout": "30s",
+            "write_timeout": "30s",
+            "keep_alive": true
+        },
+        "headquarters_addr": {
+            "host": "localhost",
+            "port": 9001
+        },
+        "pump_network": {
+            "max_pumps": 50,
+            "registration_timeout": "30s",
+            "heartbeat_interval": "30s"
+        },
+        "profit_margin": 0.15,
+        "tui_config": {
+            "refresh_rate": "1s",
+            "log_lines": 20,
+            "show_progress": true,
+            "color_scheme": "default"
+        }
+    }
+}

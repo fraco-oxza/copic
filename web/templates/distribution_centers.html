@@ -1,0 +1,143 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="row">
+    <!-- Add Distribution Center -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-plus"></i> Register Distribution Center</h5>
+            </div>
+            <div class="card-body">
+                <form id="registerDCForm">
+                    <div class="mb-3">
+                        <label for="dcId" class="form-label">Center ID</label>
+                        <input type="text" class="form-control" id="dcId" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="ipAddress" class="form-label">IP Address</label>
+                        <input type="text" class="form-control" id="ipAddress" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="port" class="form-label">Port</label>
+                        <input type="number" class="form-control" id="port" min="1" max="65535" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Register
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Distribution Centers List -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-building"></i> Registered Centers</h5>
+            </div>
+            <div class="card-body">
+                <div id="centersList">
+                    {{if .centers}}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Address</th>
+                                    <th>Status</th>
+                                    <th>Last Seen</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{range .centers}}
+                                <tr>
+                                    <td>{{.ID}}</td>
+                                    <td>{{.IPAddress}}:{{.Port}}</td>
+                                    <td>
+                                        <span class="badge {{if eq .Status "
+                                            online"}}bg-success{{else}}bg-danger{{end}}">
+                                            {{.Status}}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {{if .LastSeen}}
+                                        {{.LastSeen.Format "2006-01-02 15:04:05"}}
+                                        {{else}}
+                                        <span class="text-muted">Never</span>
+                                        {{end}}
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="triggerSync('{{.ID}}')">
+                                            <i class="fas fa-sync"></i> Sync
+                                        </button>
+                                    </td>
+                                </tr>
+                                {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                    {{else}}
+                    <div class="text-center text-muted">
+                        <i class="fas fa-building fa-3x mb-3"></i>
+                        <p>No distribution centers registered yet.</p>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    $('#registerDCForm').on('submit', function (e) {
+        e.preventDefault();
+
+        const data = {
+            id: $('#dcId').val(),
+            ip_address: $('#ipAddress').val(),
+            port: parseInt($('#port').val())
+        };
+
+        $.ajax({
+            url: '/api/distribution-centers',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function (response) {
+                alert('Distribution center registered successfully');
+                location.reload();
+            },
+            error: function (xhr) {
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Registration failed';
+                alert('Error: ' + error);
+            }
+        });
+    });
+
+    function triggerSync(dcId) {
+        const data = {
+            distribution_center_id: dcId,
+            data_type: 'transactions',
+            priority: 3
+        };
+
+        $.ajax({
+            url: '/api/sync/trigger',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function (response) {
+                alert('Sync triggered successfully');
+            },
+            error: function (xhr) {
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Sync failed';
+                alert('Error: ' + error);
+            }
+        });
+    }
+</script>
+{{end}}

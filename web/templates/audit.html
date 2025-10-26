@@ -1,0 +1,113 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="row">
+    <!-- Audit Log Filters -->
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Audit Log</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <label for="adminIdFilter" class="form-label">Admin ID</label>
+                        <input type="text" class="form-control" id="adminIdFilter" placeholder="Filter by admin ID">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="limitFilter" class="form-label">Limit</label>
+                        <select class="form-select" id="limitFilter">
+                            <option value="50">50 entries</option>
+                            <option value="100">100 entries</option>
+                            <option value="200">200 entries</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">&nbsp;</label>
+                        <div>
+                            <button class="btn btn-primary" onclick="loadAuditLog()">
+                                <i class="fas fa-search"></i> Load Audit Log
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="auditLog" class="mt-4">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-history fa-3x mb-3"></i>
+                        <p>Click "Load Audit Log" to view audit entries.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    function loadAuditLog() {
+        const params = new URLSearchParams();
+        const adminId = $('#adminIdFilter').val();
+        const limit = $('#limitFilter').val();
+
+        if (adminId) params.append('admin_id', adminId);
+        params.append('limit', limit);
+
+        $.ajax({
+            url: '/api/audit?' + params.toString(),
+            method: 'GET',
+            success: function (data) {
+                displayAuditLog(data);
+            },
+            error: function (xhr) {
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Failed to load audit log';
+                alert('Error: ' + error);
+            }
+        });
+    }
+
+    function displayAuditLog(data) {
+        if (data.length === 0) {
+            $('#auditLog').html('<div class="text-center text-muted"><p>No audit entries found.</p></div>');
+            return;
+        }
+
+        let html = '<div class="table-responsive"><table class="table table-striped"><thead><tr>';
+        html += '<th>Timestamp</th><th>Admin ID</th><th>Action</th><th>Fuel Type</th><th>Old Price</th><th>New Price</th><th>Change</th>';
+        html += '</tr></thead><tbody>';
+
+        data.forEach(entry => {
+            const timestamp = new Date(entry.timestamp).toLocaleString();
+            const oldPrice = entry.old_price ? '$' + entry.old_price.toFixed(2) : 'N/A';
+            const newPrice = entry.new_price ? '$' + entry.new_price.toFixed(2) : 'N/A';
+
+            let change = 'N/A';
+            let changeClass = '';
+            if (entry.old_price && entry.new_price) {
+                const diff = entry.new_price - entry.old_price;
+                change = (diff > 0 ? '+' : '') + '$' + diff.toFixed(2);
+                changeClass = diff > 0 ? 'text-success' : (diff < 0 ? 'text-danger' : '');
+            }
+
+            html += '<tr>';
+            html += '<td>' + timestamp + '</td>';
+            html += '<td>' + entry.admin_id + '</td>';
+            html += '<td><span class="badge bg-info">' + entry.action + '</span></td>';
+            html += '<td>' + entry.fuel_type + '</td>';
+            html += '<td>' + oldPrice + '</td>';
+            html += '<td>' + newPrice + '</td>';
+            html += '<td class="' + changeClass + '">' + change + '</td>';
+            html += '</tr>';
+        });
+
+        html += '</tbody></table></div>';
+        $('#auditLog').html(html);
+    }
+
+    // Load audit log on page load
+    $(document).ready(function () {
+        loadAuditLog();
+    });
+</script>
+{{end}}

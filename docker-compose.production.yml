@@ -1,0 +1,143 @@
+version: '3.8'
+
+services:
+  headquarters:
+    build:
+      context: .
+      dockerfile: cmd/headquarters/Dockerfile
+    container_name: fuel-headquarters
+    ports:
+      - "8080:8080" # Web interface
+      - "9001:9001" # TCP server for distribution centers
+    environment:
+      - COMPONENT_TYPE=headquarters
+      - HQ_WEB_HOST=0.0.0.0
+      - HQ_WEB_PORT=8080
+      - HQ_TCP_HOST=0.0.0.0
+      - HQ_TCP_PORT=9001
+      - DB_PATH=/app/data/headquarters.db
+      - DB_REPLICA_PATH=/app/data/headquarters_replica.db
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/headquarters.log
+      - HQ_SYNC_INTERVAL=5m
+    volumes:
+      - /opt/fuel-management/headquarters/data:/app/data
+      - /opt/fuel-management/headquarters/logs:/app/logs
+      - /opt/fuel-management/headquarters/config:/app/config
+    networks:
+      - fuel_network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Distribution centers would typically run on separate hosts
+  # This is an example configuration for a single distribution center
+  distribution-center:
+    build:
+      context: .
+      dockerfile: cmd/distribution/Dockerfile
+    container_name: fuel-dc
+    ports:
+      - "9101:9101" # TCP server for pumps
+    environment:
+      - COMPONENT_TYPE=distribution
+      - DC_ID=${DC_ID:-dc001}
+      - DC_TCP_HOST=0.0.0.0
+      - DC_TCP_PORT=9101
+      - HQ_ADDRESS=${HQ_ADDRESS:-headquarters}
+      - HQ_PORT=${HQ_PORT:-9001}
+      - DC_PROFIT_MARGIN=${DC_PROFIT_MARGIN:-0.15}
+      - DB_PATH=/app/data/distribution.db
+      - DB_REPLICA_PATH=/app/data/distribution_replica.db
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/distribution.log
+    volumes:
+      - /opt/fuel-management/distribution/data:/app/data
+      - /opt/fuel-management/distribution/logs:/app/logs
+      - /opt/fuel-management/distribution/config:/app/config
+    networks:
+      - fuel_network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    healthcheck:
+      test: [ "CMD", "nc", "-z", "localhost", "9101" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Pumps would typically run on separate hosts at fuel stations
+  # This is an example configuration for a single pump
+  pump:
+    build:
+      context: .
+      dockerfile: cmd/pump/Dockerfile
+    container_name: fuel-pump
+    environment:
+      - COMPONENT_TYPE=pump
+      - PUMP_ID=${PUMP_ID:-pump001}
+      - DC_ADDRESS=${DC_ADDRESS:-distribution-center}
+      - DC_PORT=${DC_PORT:-9101}
+      - PUMP_SIMULATOR_ENABLED=${PUMP_SIMULATOR_ENABLED:-true}
+      - PUMP_TRANSACTION_INTERVAL=${PUMP_TRANSACTION_INTERVAL:-30s}
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/pump.log
+    volumes:
+      - /opt/fuel-management/pump/logs:/app/logs
+      - /opt/fuel-management/pump/config:/app/config
+    networks:
+      - fuel_network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    healthcheck:
+      test: [ "CMD", "pgrep", "pump" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  fuel_network:
+    driver: bridge
+    external: true # For multi-host deployment, use external network

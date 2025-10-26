@@ -1,0 +1,75 @@
+{
+    "component": "headquarters",
+    "server": {
+        "host": "localhost",
+        "port": 8080,
+        "read_timeout": "30s",
+        "write_timeout": "30s"
+    },
+    "database": {
+        "path": "./data/headquarters.db",
+        "max_connections": 20,
+        "conn_max_lifetime": "1h",
+        "replication_mode": true,
+        "replica_path": "./data/headquarters_replica.db"
+    },
+    "network": {
+        "heartbeat_interval": "30s",
+        "reconnect_delay": "5s",
+        "max_retries": 5,
+        "message_timeout": "10s"
+    },
+    "logging": {
+        "level": "info",
+        "format": "json",
+        "output_path": "./logs/headquarters.log"
+    },
+    "headquarters": {
+        "web_server": {
+            "host": "0.0.0.0",
+            "port": 8080,
+            "static_dir": "./web/static",
+            "template_dir": "./web/templates",
+            "read_timeout": "30s",
+            "write_timeout": "30s"
+        },
+        "tcp_server": {
+            "host": "0.0.0.0",
+            "port": 9001,
+            "max_connections": 100,
+            "read_timeout": "30s",
+            "write_timeout": "30s",
+            "keep_alive": true
+        },
+        "distribution_centers": [
+            {
+                "id": "dc001",
+                "name": "Distribution Center 1",
+                "endpoint": {
+                    "host": "localhost",
+                    "port": 9101
+                },
+                "enabled": true
+            },
+            {
+                "id": "dc002",
+                "name": "Distribution Center 2",
+                "endpoint": {
+                    "host": "localhost",
+                    "port": 9102
+                },
+                "enabled": false
+            }
+        ],
+        "sync_interval": "5m",
+        "reporting": {
+            "export_formats": [
+                "csv",
+                "json",
+                "xlsx"
+            ],
+            "default_time_range": "24h",
+            "max_records": 50000
+        }
+    }
+}

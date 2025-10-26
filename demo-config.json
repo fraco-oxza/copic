@@ -1,0 +1,205 @@
+{
+    "demonstration": {
+        "name": "Distributed Fuel Management System Demo",
+        "version": "1.0.0",
+        "description": "Complete demonstration of a three-tier distributed fuel management system with automated sales simulation and network resilience"
+    },
+    "system_configuration": {
+        "headquarters": {
+            "web_port": 8080,
+            "tcp_port": 9001,
+            "initial_prices": {
+                "93": 1.42,
+                "95": 1.49,
+                "97": 1.56,
+                "diesel": 1.35,
+                "kerosene": 1.38
+            },
+            "admin_users": [
+                "demo-admin",
+                "system-admin"
+            ]
+        },
+        "distribution_centers": [
+            {
+                "id": "dc001",
+                "name": "Downtown Distribution Center",
+                "tcp_port": 9101,
+                "profit_margin": 0.15,
+                "location": "Downtown Area"
+            },
+            {
+                "id": "dc002",
+                "name": "Highway Distribution Center",
+                "tcp_port": 9102,
+                "profit_margin": 0.18,
+                "location": "Highway Junction"
+            }
+        ],
+        "fuel_pumps": [
+            {
+                "id": "pump001",
+                "name": "Downtown Pump 1",
+                "distribution_center": "dc001",
+                "transaction_interval": "30s",
+                "initial_inventory": {
+                    "93": 1000.0,
+                    "95": 800.0,
+                    "97": 600.0,
+                    "diesel": 1200.0,
+                    "kerosene": 400.0
+                }
+            },
+            {
+                "id": "pump002",
+                "name": "Downtown Pump 2",
+                "distribution_center": "dc001",
+                "transaction_interval": "45s",
+                "initial_inventory": {
+                    "93": 950.0,
+                    "95": 750.0,
+                    "97": 550.0,
+                    "diesel": 1100.0,
+                    "kerosene": 350.0
+                }
+            },
+            {
+                "id": "pump003",
+                "name": "Highway Pump 1",
+                "distribution_center": "dc002",
+                "transaction_interval": "25s",
+                "initial_inventory": {
+                    "93": 1100.0,
+                    "95": 900.0,
+                    "97": 700.0,
+                    "diesel": 1300.0,
+                    "kerosene": 450.0
+                }
+            }
+        ]
+    },
+    "simulation_parameters": {
+        "transaction_generation": {
+            "min_liters": 10.0,
+            "max_liters": 80.0,
+            "dispensing_rate": 30.0,
+            "fuel_type_distribution": {
+                "93": 0.25,
+                "95": 0.30,
+                "97": 0.15,
+                "diesel": 0.25,
+                "kerosene": 0.05
+            }
+        },
+        "network_simulation": {
+            "heartbeat_interval": "10s",
+            "connection_timeout": "30s",
+            "retry_backoff": "5s",
+            "max_retries": 5
+        },
+        "failure_scenarios": [
+            {
+                "name": "Distribution Center Offline",
+                "description": "Simulate DC going offline while pumps continue operating",
+                "component": "distribution-center-1",
+                "duration": "45s",
+                "expected_behavior": "Pumps queue transactions, continue with last known prices"
+            },
+            {
+                "name": "Headquarters Offline",
+                "description": "Simulate HQ going offline while system continues operating",
+                "component": "headquarters",
+                "duration": "60s",
+                "expected_behavior": "DCs and pumps continue normal operation, price updates queued"
+            },
+            {
+                "name": "Multiple Component Failure",
+                "description": "Simulate cascading failures and recovery",
+                "components": [
+                    "distribution-center-2",
+                    "pump-2"
+                ],
+                "duration": "30s",
+                "expected_behavior": "Remaining components continue operating independently"
+            }
+        ]
+    },
+    "demonstration_scenarios": [
+        {
+            "name": "Price Update Propagation",
+            "description": "Demonstrate how price updates flow from HQ through DCs to pumps during automated transactions",
+            "steps": [
+                "Show initial system state and prices",
+                "Monitor automated pump transactions with current prices",
+                "Update fuel prices at headquarters",
+                "Observe price propagation to distribution centers with margin application",
+                "Watch pumps receive updated prices and apply them to new transactions",
+                "Demonstrate price locking during active transactions"
+            ],
+            "duration": "5-7 minutes",
+            "key_observations": [
+                "Real-time price propagation across all system levels",
+                "Automatic profit margin application at distribution centers",
+                "Price locking mechanism during active transactions",
+                "Audit logging of all price changes"
+            ]
+        },
+        {
+            "name": "Network Failure and Recovery",
+            "description": "Demonstrate system resilience during various network failure scenarios",
+            "steps": [
+                "Show normal system operation",
+                "Simulate distribution center failure",
+                "Observe pump behavior during DC offline period",
+                "Demonstrate transaction queuing and price persistence",
+                "Show automatic reconnection and data synchronization",
+                "Simulate headquarters failure",
+                "Demonstrate continued DC and pump operation",
+                "Show recovery and batch synchronization"
+            ],
+            "duration": "8-10 minutes",
+            "key_observations": [
+                "Graceful degradation during network failures",
+                "Transaction queuing prevents data loss",
+                "Automatic reconnection with exponential backoff",
+                "Batch synchronization upon recovery",
+                "Independent operation of each system level"
+            ]
+        },
+        {
+            "name": "Automated Sales Simulation",
+            "description": "Showcase realistic fuel pump operations with automated transaction generation",
+            "steps": [
+                "Display pump interfaces with progress bars",
+                "Show automated transaction generation with random parameters",
+                "Demonstrate realistic fuel dispensing simulation",
+                "Monitor inventory management and depletion",
+                "Show transaction logging and reporting",
+                "Display real-time system statistics"
+            ],
+            "duration": "3-5 minutes",
+            "key_observations": [
+                "Realistic fuel dispensing simulation with progress visualization",
+                "Random transaction generation with configurable parameters",
+                "Automatic inventory management and low-stock handling",
+                "Real-time transaction reporting and statistics"
+            ]
+        }
+    ],
+    "monitoring_endpoints": {
+        "headquarters_web": "http://localhost:8080",
+        "headquarters_api": "http://localhost:8080/api",
+        "health_checks": [
+            "http://localhost:8080/health",
+            "tcp://localhost:9001",
+            "tcp://localhost:9101",
+            "tcp://localhost:9102"
+        ]
+    },
+    "expected_metrics": {
+        "transaction_throughput": "1-3 transactions per minute per pump",
+        "price_update_propagation": "< 5 seconds end-to-end",
+        "network_recovery_time": "< 30 seconds",
+        "data_consistency": "100% transaction preservation during failures"
+    }
+}

@@ -1,0 +1,213 @@
+{{template "base.html" .}}
+
+{{define "title"}}System Monitoring{{end}}
+
+{{define "content"}}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="h3 mb-4">System Monitoring Dashboard</h1>
+        </div>
+    </div>
+
+    <!-- Health Status Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card border-success">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Overall Health</h5>
+                    <h2 id="overall-health" class="text-success">Healthy</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-info">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Active DCs</h5>
+                    <h2 id="active-dcs" class="text-info">0</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning">
+                <div class="card-body text-center">
+                    <h5 class="card-title">Total Transactions</h5>
+                    <h2 id="total-transactions" class="text-warning">0</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h5 class="card-title">System Uptime</h5>
+                    <h2 id="uptime" class="text-primary">0h</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Health Checks -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Component Health Status</h5>
+                </div>
+                <div class="card-body">
+                    <div id="health-checks" class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Component</th>
+                                    <th>Status</th>
+                                    <th>Message</th>
+                                    <th>Last Checked</th>
+                                    <th>Duration</th>
+                                </tr>
+                            </thead>
+                            <tbody id="health-checks-body">
+                                <!-- Health checks will be populated here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Metrics and Performance -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">System Metrics</h5>
+                </div>
+                <div class="card-body">
+                    <div id="metrics-container">
+                        <!-- Metrics will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Recent Activity</h5>
+                </div>
+                <div class="card-body">
+                    <div id="activity-log" style="height: 300px; overflow-y: auto;">
+                        <!-- Activity log will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Auto-refresh monitoring data
+    function refreshMonitoringData() {
+        // Fetch system stats
+        fetch('/api/stats')
+            .then(response => response.json())
+            .then(data => {
+                updateSystemStats(data);
+            })
+            .catch(error => console.error('Error fetching stats:', error));
+
+        // Fetch health status
+        fetch('/api/health')
+            .then(response => response.json())
+            .then(data => {
+                updateHealthStatus(data);
+            })
+            .catch(error => console.error('Error fetching health:', error));
+
+        // Fetch metrics
+        fetch('/api/metrics')
+            .then(response => response.json())
+            .then(data => {
+                updateMetrics(data);
+            })
+            .catch(error => console.error('Error fetching metrics:', error));
+    }
+
+    function updateSystemStats(data) {
+        document.getElementById('active-dcs').textContent = data.active_distribution_centers || 0;
+        document.getElementById('total-transactions').textContent = data.transactions?.total_transactions || 0;
+
+        if (data.uptime) {
+            const hours = Math.floor(data.uptime / 3600000000000); // Convert nanoseconds to hours
+            document.getElementById('uptime').textContent = hours + 'h';
+        }
+    }
+
+    function updateHealthStatus(data) {
+        const overallHealth = document.getElementById('overall-health');
+        const healthChecksBody = document.getElementById('health-checks-body');
+
+        // Update overall health
+        overallHealth.textContent = data.status;
+        overallHealth.className = getHealthStatusClass(data.status);
+
+        // Update health checks table
+        healthChecksBody.innerHTML = '';
+        if (data.checks) {
+            Object.entries(data.checks).forEach(([name, check]) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                <td>${check.name}</td>
+                <td><span class="badge ${getHealthBadgeClass(check.status)}">${check.status}</span></td>
+                <td>${check.message || '-'}</td>
+                <td>${new Date(check.last_checked).toLocaleString()}</td>
+                <td>${Math.round(check.duration / 1000000)}ms</td>
+            `;
+                healthChecksBody.appendChild(row);
+            });
+        }
+    }
+
+    function updateMetrics(data) {
+        const metricsContainer = document.getElementById('metrics-container');
+        metricsContainer.innerHTML = '';
+
+        if (data && Object.keys(data).length > 0) {
+            Object.entries(data).forEach(([key, metric]) => {
+                const metricDiv = document.createElement('div');
+                metricDiv.className = 'mb-2';
+                metricDiv.innerHTML = `
+                <small class="text-muted">${metric.name}</small><br>
+                <strong>${metric.value}</strong> <small>(${metric.type})</small>
+            `;
+                metricsContainer.appendChild(metricDiv);
+            });
+        } else {
+            metricsContainer.innerHTML = '<p class="text-muted">No metrics available</p>';
+        }
+    }
+
+    function getHealthStatusClass(status) {
+        switch (status) {
+            case 'healthy': return 'text-success';
+            case 'degraded': return 'text-warning';
+            case 'unhealthy': return 'text-danger';
+            default: return 'text-secondary';
+        }
+    }
+
+    function getHealthBadgeClass(status) {
+        switch (status) {
+            case 'healthy': return 'badge-success';
+            case 'degraded': return 'badge-warning';
+            case 'unhealthy': return 'badge-danger';
+            default: return 'badge-secondary';
+        }
+    }
+
+    // Initial load and set up auto-refresh
+    document.addEventListener('DOMContentLoaded', function () {
+        refreshMonitoringData();
+        setInterval(refreshMonitoringData, 10000); // Refresh every 10 seconds
+    });
+</script>
+{{end}}

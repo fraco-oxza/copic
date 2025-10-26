@@ -1,0 +1,212 @@
+version: '3.8'
+
+services:
+  headquarters:
+    build:
+      context: .
+      dockerfile: cmd/headquarters/Dockerfile
+    container_name: fuel-headquarters
+    ports:
+      - "8080:8080" # Web interface
+      - "9001:9001" # TCP server for distribution centers
+    environment:
+      - COMPONENT_TYPE=headquarters
+      - HQ_WEB_HOST=0.0.0.0
+      - HQ_WEB_PORT=8080
+      - HQ_TCP_HOST=0.0.0.0
+      - HQ_TCP_PORT=9001
+      - DB_PATH=/app/data/headquarters.db
+      - DB_REPLICA_PATH=/app/data/headquarters_replica.db
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/headquarters.log
+    volumes:
+      - headquarters_data:/app/data
+      - headquarters_logs:/app/logs
+    networks:
+      - fuel_network
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  distribution-center-1:
+    build:
+      context: .
+      dockerfile: cmd/distribution/Dockerfile
+    container_name: fuel-dc-1
+    ports:
+      - "9101:9101" # TCP server for pumps
+    environment:
+      - COMPONENT_TYPE=distribution
+      - DC_ID=dc001
+      - DC_TCP_HOST=0.0.0.0
+      - DC_TCP_PORT=9101
+      - HQ_ADDRESS=headquarters
+      - HQ_PORT=9001
+      - DC_PROFIT_MARGIN=0.15
+      - DB_PATH=/app/data/distribution.db
+      - DB_REPLICA_PATH=/app/data/distribution_replica.db
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/distribution.log
+    volumes:
+      - dc1_data:/app/data
+      - dc1_logs:/app/logs
+    networks:
+      - fuel_network
+    depends_on:
+      - headquarters
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "nc", "-z", "localhost", "9101" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  distribution-center-2:
+    build:
+      context: .
+      dockerfile: cmd/distribution/Dockerfile
+    container_name: fuel-dc-2
+    ports:
+      - "9102:9101" # TCP server for pumps (mapped to different host port)
+    environment:
+      - COMPONENT_TYPE=distribution
+      - DC_ID=dc002
+      - DC_TCP_HOST=0.0.0.0
+      - DC_TCP_PORT=9101
+      - HQ_ADDRESS=headquarters
+      - HQ_PORT=9001
+      - DC_PROFIT_MARGIN=0.18
+      - DB_PATH=/app/data/distribution.db
+      - DB_REPLICA_PATH=/app/data/distribution_replica.db
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/distribution.log
+    volumes:
+      - dc2_data:/app/data
+      - dc2_logs:/app/logs
+    networks:
+      - fuel_network
+    depends_on:
+      - headquarters
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "nc", "-z", "localhost", "9101" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  pump-1:
+    build:
+      context: .
+      dockerfile: cmd/pump/Dockerfile
+    container_name: fuel-pump-1
+    environment:
+      - COMPONENT_TYPE=pump
+      - PUMP_ID=pump001
+      - DC_ADDRESS=distribution-center-1
+      - DC_PORT=9101
+      - PUMP_SIMULATOR_ENABLED=true
+      - PUMP_TRANSACTION_INTERVAL=30s
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/pump.log
+    volumes:
+      - pump1_logs:/app/logs
+    networks:
+      - fuel_network
+    depends_on:
+      - distribution-center-1
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "pgrep", "pump" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  pump-2:
+    build:
+      context: .
+      dockerfile: cmd/pump/Dockerfile
+    container_name: fuel-pump-2
+    environment:
+      - COMPONENT_TYPE=pump
+      - PUMP_ID=pump002
+      - DC_ADDRESS=distribution-center-1
+      - DC_PORT=9101
+      - PUMP_SIMULATOR_ENABLED=true
+      - PUMP_TRANSACTION_INTERVAL=45s
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/pump.log
+    volumes:
+      - pump2_logs:/app/logs
+    networks:
+      - fuel_network
+    depends_on:
+      - distribution-center-1
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "pgrep", "pump" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  pump-3:
+    build:
+      context: .
+      dockerfile: cmd/pump/Dockerfile
+    container_name: fuel-pump-3
+    environment:
+      - COMPONENT_TYPE=pump
+      - PUMP_ID=pump003
+      - DC_ADDRESS=distribution-center-2
+      - DC_PORT=9101
+      - PUMP_SIMULATOR_ENABLED=true
+      - PUMP_TRANSACTION_INTERVAL=25s
+      - LOG_LEVEL=info
+      - LOG_OUTPUT_PATH=/app/logs/pump.log
+    volumes:
+      - pump3_logs:/app/logs
+    networks:
+      - fuel_network
+    depends_on:
+      - distribution-center-2
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "pgrep", "pump" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  headquarters_data:
+    driver: local
+  headquarters_logs:
+    driver: local
+  dc1_data:
+    driver: local
+  dc1_logs:
+    driver: local
+  dc2_data:
+    driver: local
+  dc2_logs:
+    driver: local
+  pump1_logs:
+    driver: local
+  pump2_logs:
+    driver: local
+  pump3_logs:
+    driver: local
+
+networks:
+  fuel_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

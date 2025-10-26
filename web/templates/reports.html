@@ -1,0 +1,204 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="row">
+    <!-- Sales Report -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar"></i> Sales Report</h5>
+            </div>
+            <div class="card-body">
+                <form id="salesReportForm">
+                    <div class="mb-3">
+                        <label for="salesFuelType" class="form-label">Fuel Type</label>
+                        <select class="form-select" id="salesFuelType">
+                            <option value="">All fuel types</option>
+                            <option value="93">93</option>
+                            <option value="95">95</option>
+                            <option value="97">97</option>
+                            <option value="diesel">Diesel</option>
+                            <option value="kerosene">Kerosene</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="startDate" class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="startDate">
+                    </div>
+                    <div class="mb-3">
+                        <label for="endDate" class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="endDate">
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search"></i> Generate Report
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="exportSalesReport()">
+                        <i class="fas fa-download"></i> Export CSV
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Revenue Analysis -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-dollar-sign"></i> Revenue Analysis</h5>
+            </div>
+            <div class="card-body">
+                <button class="btn btn-success" onclick="loadRevenueReport()">
+                    <i class="fas fa-chart-line"></i> Load Revenue Report
+                </button>
+                <button class="btn btn-outline-secondary" onclick="exportRevenueReport()">
+                    <i class="fas fa-download"></i> Export JSON
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Sales Report Results -->
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-table"></i> Report Results</h5>
+            </div>
+            <div class="card-body">
+                <div id="reportResults">
+                    <div class="text-center text-muted">
+                        <i class="fas fa-chart-bar fa-3x mb-3"></i>
+                        <p>Generate a report to view results here.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+    $('#salesReportForm').on('submit', function (e) {
+        e.preventDefault();
+
+        const params = new URLSearchParams();
+        const fuelType = $('#salesFuelType').val();
+        const startDate = $('#startDate').val();
+        const endDate = $('#endDate').val();
+
+        if (fuelType) params.append('fuel_type', fuelType);
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+
+        $.ajax({
+            url: '/api/reports/sales?' + params.toString(),
+            method: 'GET',
+            success: function (data) {
+                displaySalesReport(data);
+            },
+            error: function (xhr) {
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Failed to generate report';
+                alert('Error: ' + error);
+            }
+        });
+    });
+
+    function displaySalesReport(data) {
+        if (data.length === 0) {
+            $('#reportResults').html('<div class="text-center text-muted"><p>No data found for the selected criteria.</p></div>');
+            return;
+        }
+
+        let html = '<h6>Sales Summary</h6>';
+        html += '<div class="table-responsive"><table class="table table-striped"><thead><tr>';
+        html += '<th>Fuel Type</th><th>Transactions</th><th>Total Liters</th><th>Total Revenue</th><th>Avg Price/L</th>';
+        html += '</tr></thead><tbody>';
+
+        let totalRevenue = 0;
+        let totalLiters = 0;
+        let totalTransactions = 0;
+
+        data.forEach(row => {
+            html += '<tr>';
+            html += '<td>' + row.fuel_type + '</td>';
+            html += '<td>' + row.transaction_count + '</td>';
+            html += '<td>' + row.total_liters.toFixed(2) + '</td>';
+            html += '<td>$' + row.total_revenue.toFixed(2) + '</td>';
+            html += '<td>$' + row.avg_price_per_liter.toFixed(2) + '</td>';
+            html += '</tr>';
+
+            totalRevenue += row.total_revenue;
+            totalLiters += row.total_liters;
+            totalTransactions += row.transaction_count;
+        });
+
+        html += '<tr class="table-info"><td><strong>TOTAL</strong></td>';
+        html += '<td><strong>' + totalTransactions + '</strong></td>';
+        html += '<td><strong>' + totalLiters.toFixed(2) + '</strong></td>';
+        html += '<td><strong>$' + totalRevenue.toFixed(2) + '</strong></td>';
+        html += '<td><strong>$' + (totalRevenue / totalLiters).toFixed(2) + '</strong></td></tr>';
+
+        html += '</tbody></table></div>';
+        $('#reportResults').html(html);
+    }
+
+    function loadRevenueReport() {
+        $.ajax({
+            url: '/api/reports/revenue',
+            method: 'GET',
+            success: function (data) {
+                displayRevenueReport(data);
+            },
+            error: function (xhr) {
+                const error = xhr.responseJSON ? xhr.responseJSON.error : 'Failed to load revenue report';
+                alert('Error: ' + error);
+            }
+        });
+    }
+
+    function displayRevenueReport(data) {
+        if (data.length === 0) {
+            $('#reportResults').html('<div class="text-center text-muted"><p>No revenue data available.</p></div>');
+            return;
+        }
+
+        let html = '<h6>Daily Revenue by Distribution Center (Last 30 Days)</h6>';
+        html += '<div class="table-responsive"><table class="table table-striped"><thead><tr>';
+        html += '<th>Distribution Center</th><th>Date</th><th>Daily Revenue</th><th>Transactions</th>';
+        html += '</tr></thead><tbody>';
+
+        data.forEach(row => {
+            html += '<tr>';
+            html += '<td>' + row.distribution_center_id + '</td>';
+            html += '<td>' + row.date + '</td>';
+            html += '<td>$' + row.daily_revenue.toFixed(2) + '</td>';
+            html += '<td>' + row.transaction_count + '</td>';
+            html += '</tr>';
+        });
+
+        html += '</tbody></table></div>';
+        $('#reportResults').html(html);
+    }
+
+    function exportSalesReport() {
+        const params = new URLSearchParams();
+        const fuelType = $('#salesFuelType').val();
+        const startDate = $('#startDate').val();
+        const endDate = $('#endDate').val();
+
+        if (fuelType) params.append('fuel_type', fuelType);
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+
+        // Trigger CSV download
+        window.open('/api/reports/sales/export/csv?' + params.toString(), '_blank');
+    }
+
+    function exportRevenueReport() {
+        // Trigger JSON download
+        window.open('/api/reports/revenue/export/json', '_blank');
+    }
+</script>
+{{end}}
